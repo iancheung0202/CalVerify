@@ -12,6 +12,8 @@ from discord import app_commands
 from discord.http import Route
 from dotenv import load_dotenv
 
+import logs
+
 load_dotenv()
 
 logger = logging.getLogger(__name__)
@@ -195,6 +197,7 @@ async def init_bot():
         async def on_ready():
             global guild
             logger.info(f"Discord bot connected as {client.user}")
+            await logs.came_online(client)
             guild = client.get_guild(GUILD)
             if guild:
                 logger.info(f"Connected to guild: {guild.name} ({guild.id})")
@@ -237,6 +240,18 @@ async def init_bot():
                 logger.error(f"Missing permissions to send message in VC {channel.id}")
             except Exception as e:
                 logger.error(f"Error sending VC rules message: {e}")
+
+        @client.event
+        async def on_app_command_completion(interaction, command):
+            await logs.command_used(client, interaction, command)
+
+        @client.event
+        async def on_guild_join(joined):
+            await logs.guild_joined(client, joined)
+
+        @client.event
+        async def on_guild_remove(left):
+            await logs.guild_left(client, left)
 
         @client.event
         async def on_error(event, *args, **kwargs):
