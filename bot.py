@@ -245,6 +245,13 @@ async def init_bot():
         async def on_app_command_completion(interaction, command):
             await logs.command_used(client, interaction, command)
 
+        unlogged_error = tree.on_error
+
+        @tree.error
+        async def on_app_command_error(interaction, error):
+            await logs.command_failed(client, interaction)
+            await unlogged_error(interaction, error)
+
         @client.event
         async def on_guild_join(joined):
             await logs.guild_joined(client, joined)
