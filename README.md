@@ -1,4 +1,4 @@
-# CalVerify
+# Sather Gate Discord Bot
 
 > ⚠️ This project is **private and not intended for public or self-use**. It is open-sourced solely for **transparency, education, and portfolio display purposes**. The codebase is tightly coupled to UC Berkeley's Discord server infrastructure, Google Cloud configuration, and internal workflows. Running your own instance would require significant adaptation and is not supported.
 >

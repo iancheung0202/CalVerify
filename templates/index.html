@@ -13,7 +13,7 @@
         // Applied before the stylesheet paints anything, so there's no flash of the wrong theme.
         (function() {
             try {
-                var saved = localStorage.getItem('calverify_theme');
+                var saved = localStorage.getItem('sathergate_theme');
                 if (saved === 'light' || saved === 'dark') {
                     document.documentElement.setAttribute('data-theme', saved);
                 }
@@ -1183,7 +1183,7 @@
 
         function onUnauthorized(msg) {
             console.warn('Unauthorized - clearing session');
-            sessionStorage.removeItem('calverify_auth');
+            sessionStorage.removeItem('sathergate_auth');
             authed = false;
             showLogin();
             showLoginError(msg || 'Session expired. Please log in again.');
@@ -1203,7 +1203,7 @@
         // ===== THEME (light / dark / system) =====
         function loadTheme() {
             try {
-                const saved = localStorage.getItem('calverify_theme');
+                const saved = localStorage.getItem('sathergate_theme');
                 if (saved === 'light' || saved === 'dark') return saved;
             } catch (e) {}
             return 'system';
@@ -1228,7 +1228,7 @@
 
         function toggleTheme() {
             themeMode = themeMode === 'system' ? 'light' : (themeMode === 'light' ? 'dark' : 'system');
-            try { localStorage.setItem('calverify_theme', themeMode); } catch (e) {}
+            try { localStorage.setItem('sathergate_theme', themeMode); } catch (e) {}
             applyTheme();
             const label = themeMode === 'system' ? 'System default' : (themeMode === 'light' ? 'Light' : 'Dark');
             toast('Theme: ' + label, 'info');
@@ -1247,17 +1247,17 @@
         }
 
         async function tryRestoreSession() {
-            authed = sessionStorage.getItem('calverify_auth') === 'true';
+            authed = sessionStorage.getItem('sathergate_auth') === 'true';
             try {
                 const me = await fetch('/me', { credentials: 'include' });
                 if (me.ok) {
                     const d = await me.json();
                     email = d.email || '';
                     authed = true;
-                    sessionStorage.setItem('calverify_auth', 'true');
+                    sessionStorage.setItem('sathergate_auth', 'true');
                 } else {
                     authed = false;
-                    sessionStorage.removeItem('calverify_auth');
+                    sessionStorage.removeItem('sathergate_auth');
                 }
             } catch (e) {
                 console.warn('Could not check session:', e);
@@ -1266,7 +1266,7 @@
 
         // Start both requests right away so the page does not wait for outside scripts to finish loading.
         const configPromise = fetch('/config').then(res => res.json());
-        if (sessionStorage.getItem('calverify_auth') === 'true') showSearch();
+        if (sessionStorage.getItem('sathergate_auth') === 'true') showSearch();
         const sessionPromise = tryRestoreSession().then(() => {
             if (authed) { showSearch(); loadEntries(); }
             else showLogin();
@@ -1312,7 +1312,7 @@
                 });
                 const data = await res.json();
                 if (res.ok) {
-                    sessionStorage.setItem('calverify_auth', 'true');
+                    sessionStorage.setItem('sathergate_auth', 'true');
                     authed = true;
                     email = data.email || '';
                     showSearch();
@@ -1347,7 +1347,7 @@
                 try {
                     const res = await fetch('/logout', { method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'} });
                     if (res.ok) {
-                        sessionStorage.removeItem('calverify_auth');
+                        sessionStorage.removeItem('sathergate_auth');
                         authed = false;
                         showLogin();
                     }
@@ -2442,7 +2442,7 @@
         };
 
         let keybinds = loadKeybinds();
-        let autoAdvanceEnabled = localStorage.getItem('calverify_auto_advance') !== 'false';
+        let autoAdvanceEnabled = localStorage.getItem('sathergate_auto_advance') !== 'false';
 
         const ACTION_LABELS = {
             nextEntry: 'Next Entry',
@@ -2458,14 +2458,14 @@
 
         function loadKeybinds() {
             try {
-                const saved = localStorage.getItem('calverify_keybinds');
+                const saved = localStorage.getItem('sathergate_keybinds');
                 if (saved) return { ...DEFAULT_KEYBINDS, ...JSON.parse(saved) };
             } catch (e) {}
             return { ...DEFAULT_KEYBINDS };
         }
 
         function saveKeybinds() {
-            localStorage.setItem('calverify_keybinds', JSON.stringify(keybinds));
+            localStorage.setItem('sathergate_keybinds', JSON.stringify(keybinds));
         }
 
         function formatKey(key) {
@@ -2478,7 +2478,7 @@
 
         function toggleAutoAdvance() {
             autoAdvanceEnabled = !autoAdvanceEnabled;
-            localStorage.setItem('calverify_auto_advance', autoAdvanceEnabled ? 'true' : 'false');
+            localStorage.setItem('sathergate_auto_advance', autoAdvanceEnabled ? 'true' : 'false');
             updateAutoAdvanceUI();
             toast('Auto-advance ' + (autoAdvanceEnabled ? 'enabled' : 'disabled'), 'info');
         }

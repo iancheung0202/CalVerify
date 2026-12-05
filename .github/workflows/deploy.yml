@@ -19,4 +19,4 @@ jobs:
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$HOST" "cd '/root/CalVerify' && git fetch -q origin main && git merge --ff-only origin/main && scripts/deploy.sh"
+          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$HOST" "cd '/root/Sather-Gate' && git fetch -q origin main && git merge --ff-only origin/main && scripts/deploy.sh"

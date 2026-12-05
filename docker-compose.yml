@@ -7,7 +7,7 @@ services:
     environment:
       - MALLOC_ARENA_MAX=2
     volumes:
-      - .:/srv/CalVerify
+      - .:/srv/Sather-Gate
 
   instagram:
     build: .
@@ -15,4 +15,4 @@ services:
     network_mode: host
     restart: unless-stopped
     volumes:
-      - .:/srv/CalVerify
+      - .:/srv/Sather-Gate
