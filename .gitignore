@@ -7,3 +7,8 @@ __pycache__/
 *.db
 .DS_Store
 last_post.txt
+node_modules/
+web/dist/
+!web/package.json
+!web/package-lock.json
+!web/tsconfig.json

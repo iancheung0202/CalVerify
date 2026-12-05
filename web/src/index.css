@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Every raw colour lives here. Blue is action, gold is the brand mark, green, amber and red are state. */
+:root {
+  color-scheme: light;
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --sunken: #f0f0f3;
+  --text: #1d1d1f;
+  --muted: #636366;
+  --line: #d2d2d7;
+  --line-soft: #e8e8ed;
+  --accent: #003262;
+  --accent-hover: #0a4a8c;
+  --on-accent: #ffffff;
+  --gold: #fdb515;
+  --ok: #146c2e;
+  --warn: #8a5100;
+  --bad: #b8001a;
+  --mark: #ffe58a;
+  --scrim: rgb(0 0 0 / 0.4);
+  --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.08), 0 12px 32px rgb(0 0 0 / 0.14);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121214;
+  --surface: #1c1c1e;
+  --sunken: #232326;
+  --text: #f5f5f7;
+  --muted: #a1a1a6;
+  --line: #3a3a3c;
+  --line-soft: #2a2a2d;
+  --accent: #4da3ff;
+  --accent-hover: #7ab9ff;
+  --on-accent: #000000;
+  --ok: #4cc777;
+  --warn: #f0a840;
+  --bad: #ff6961;
+  --mark: #6b5200;
+  --scrim: rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.5), 0 12px 32px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-gold: var(--gold);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-scrim: var(--scrim);
+  --shadow-pop: var(--shadow-pop);
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+}
+
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+* { scrollbar-color: var(--line) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; border: 2px solid var(--surface); }
+@keyframes pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Shell: a fixed sidebar and a page header, after proctor-suite. The sidebar is a rail on tablets
+   and a top bar with a menu on phones. */
+:root { --side-w: 240px; --head-h: 56px; }
+.app { min-height: 100%; padding-left: var(--side-w); }
+.side { position: fixed; top: 0; bottom: 0; left: 0; z-index: 10; display: flex; flex-direction: column; width: var(--side-w); background: var(--surface); border-right: 1px solid var(--line); }
+.side-top { display: flex; align-items: center; gap: 10px; min-height: var(--head-h); padding: 0 12px 0 16px; }
+.brand-row { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 700; }
+.brand-row img, .brand-dot { flex: none; width: 24px; height: 24px; border-radius: 6px; object-fit: cover; }
+.brand-dot { background: var(--accent); }
+.brand-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-menu { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 8px 8px 12px; }
+.side-nav { flex: 1; min-height: 0; overflow-y: auto; }
+.tabs { display: grid; gap: 2px; }
+.tabs-title { padding: 12px 12px 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+.tab { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px; border-radius: 8px; color: var(--muted); font-weight: 500; text-align: left; white-space: nowrap; transition: color 120ms, background-color 120ms; }
+.tab:hover { color: var(--text); background: color-mix(in srgb, var(--muted) 8%, transparent); }
+.tab[aria-current="page"] { color: var(--text); font-weight: 600; background: color-mix(in srgb, var(--muted) 14%, transparent); }
+.side-foot { display: grid; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.who { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px; }
+.avatar { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--accent); font-weight: 700; text-transform: uppercase; }
+.who-text { display: grid; gap: 1px; min-width: 0; line-height: 1.2; }
+.who-text b { font-weight: 600; }
+.who-text small { overflow: hidden; font-size: 13px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.side-tools { display: flex; gap: 8px; padding: 0 4px; }
+.side-tools > :last-child { flex: 1; }
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: var(--head-h); padding: 8px 24px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.page-head h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.stats { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: var(--muted); }
+.stats li { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stats li b { color: var(--text); font-weight: 600; }
+.page-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.page { padding: 20px 24px 32px; }
+.panel { display: grid; gap: 18px; width: min(600px, 100%); margin-inline: auto; }
+.sect { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.sect h2 { font-size: 20px; font-weight: 600; }
+.muted { color: var(--muted); }
+.group-title { margin-top: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 8px; background: color-mix(in srgb, var(--muted) 16%, transparent); }
+.seg button { min-height: 34px; padding: 0 14px; border: 1px solid transparent; border-radius: 6px; color: var(--muted); font-weight: 500; text-transform: capitalize; }
+.seg button[aria-checked="true"] { border-color: var(--line); background: var(--surface); color: var(--text); }
+.burger, .cur { display: none; }
+@media (min-width: 601px) and (max-width: 1040px) {
+  :root { --side-w: 108px; }
+  .side-top { justify-content: center; padding: 0; }
+  .brand-row b, .who-text, .side-tools .btn-text { display: none; }
+  .who { justify-content: center; padding: 8px 0; }
+  .side-menu { padding-inline: 4px; }
+  .tab { flex-direction: column; gap: 4px; min-height: 0; padding: 8px 0; font-size: 13px; text-align: center; }
+  .tabs-title { padding-inline: 0; text-align: center; }
+  .side-tools { flex-direction: column; padding: 0; }
+  .side-tools > *, .side-tools > :last-child { flex: none; width: 100%; }
+}
+@media (max-width: 600px) {
+  :root { --side-w: 0px; }
+  .side { position: sticky; bottom: auto; width: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side-top { gap: 12px; padding: 0 12px 0 8px; }
+  .burger { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 8px; }
+  .cur { display: block; flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .brand-row b { display: none; }
+  .side-menu { display: none; }
+  .side.open .side-menu { position: absolute; top: 100%; right: 0; left: 0; display: grid; gap: 12px; padding: 8px 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-pop); animation: pop 120ms ease-out; }
+  .side.open .tab { min-height: 48px; }
+  .side-foot { margin-top: 0; }
+  .page-head { padding-inline: 16px; }
+  .page-head h1 { display: none; }
+  .page-head:not(:has(.stats, .page-acts)) { display: none; }
+  .stats { flex: 1; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .stats::-webkit-scrollbar { display: none; }
+  .page-head { flex-wrap: nowrap; }
+  .page { padding: 16px; }
+}

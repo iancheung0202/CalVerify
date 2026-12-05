@@ -11,7 +11,8 @@ import ctypes
 
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from pathlib import Path
 from typing import Dict, List, Any
@@ -24,6 +25,7 @@ from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 from googleapiclient.discovery import build
 
+import bot
 from bot import init_bot, get_user, get_profile, assign_role
 import store
 
@@ -38,6 +40,8 @@ CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 SHEET_ID = os.getenv("VERIFICATION_FORM_SHEET_ID")
 
 MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10MB
+WEB_DIST = Path(os.getenv("WEB_DIST") or Path(__file__).parent / "web" / "dist")
+ORIGINS = ["https://verify.iancheung.dev", "http://localhost:3000"]
 
 sheets, sid = None, None
 sheets_lock = threading.Lock()  # the Google API client is not thread-safe
@@ -72,7 +76,7 @@ def init_sheets():
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://verify.iancheung.dev", "http://localhost:3000"],
+    allow_origins=ORIGINS,
     allow_credentials=True,
     allow_methods=["POST", "GET"],
     allow_headers=["Content-Type"],
@@ -83,6 +87,13 @@ async def limit_request_body_size(request: Request, call_next):
     content_length = request.headers.get("content-length")
     if content_length and int(content_length) > MAX_CONTENT_LENGTH:
         return JSONResponse(status_code=413, content={"detail": "Request too large"})
+    return await call_next(request)
+
+@app.middleware("http")
+async def same_origin_writes(request: Request, call_next):
+    origin = request.headers.get("origin")
+    if request.method not in ("GET", "HEAD", "OPTIONS") and origin and origin not in ORIGINS:
+        return JSONResponse(status_code=403, content={"detail": "Access denied"})
     return await call_next(request)
 
 @app.middleware("http")
@@ -97,14 +108,15 @@ async def add_security_headers(request: Request, call_next):
         response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
-        "script-src 'self' https://accounts.google.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'unsafe-inline'; "
-        "style-src 'self' https://accounts.google.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'unsafe-inline'; "
+        "script-src 'self' https://accounts.google.com/gsi/client; "
+        "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; "
         "img-src 'self' https: data:; "
-        "font-src 'self' https://cdnjs.cloudflare.com data:; "
-        "connect-src 'self' https://accounts.google.com https://cdn.jsdelivr.net; "
-        "frame-src https://accounts.google.com; "
+        "font-src 'self'; "
+        "connect-src 'self' https://accounts.google.com/gsi/; "
+        "frame-src https://accounts.google.com/gsi/; "
         "object-src 'none'; "
         "base-uri 'self'; "
+        "frame-ancestors 'none'; "
         "form-action 'self'"
     )
     return response
@@ -435,6 +447,7 @@ async def startup_event():
     init_sheets()
     asyncio.create_task(monitor_entries())
     asyncio.create_task(session_cleanup_loop())
+    bot.CLASS_ROLES = load_manifest().get("classRoles") or bot.CLASS_ROLES
     await init_bot()
 
 async def session_cleanup_loop():
@@ -500,18 +513,6 @@ async def logout(request: Request):
     response = JSONResponse(content={"success": True, "message": "Logged out successfully"}, status_code=200)
     response.delete_cookie(SESSION_COOKIE)
     return response
-
-@app.get("/", response_class=HTMLResponse)
-async def root(request: Request):
-    template_path = Path(__file__).parent / "templates" / "index.html"
-    if not template_path.exists():
-        return "<h1>Template not found</h1>"
-    stat = template_path.stat()
-    etag = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
-    headers = {"ETag": etag, "Cache-Control": "no-cache"}
-    if request.headers.get("if-none-match", "").removeprefix("W/") == etag:
-        return Response(status_code=304, headers=headers)
-    return HTMLResponse(template_path.read_text(), headers=headers)
 
 SEARCH_ROW_LIMIT = 50  # rows returned per sheet; the page shows no more than this
 
@@ -788,13 +789,7 @@ async def assign_discord_role(request: Request):
         user_id = int(user_id) if isinstance(user_id, str) else user_id
     except (ValueError, TypeError):
         raise HTTPException(status_code=400, detail="Invalid user ID format")
-    valid_roles = [
-        "Class of 2030", "Class of 2029", "Class of 2028", "Class of 2027",
-        "Class of 2026", "Class of 2025", "Class of 2024", "Class of 2023",
-        "Transfer Class of 2028", "Transfer Class of 2027", "Transfer Class of 2026",
-        "Transfer Class of 2025", "Transfer Class of 2024",
-        "Grad & Professional Student", "UCEAP"
-    ]
+    valid_roles = [c["name"] for c in bot.CLASS_ROLES]
     if role_name not in valid_roles:
         raise HTTPException(status_code=400, detail="Invalid role name")
     try:
@@ -953,6 +948,91 @@ async def sheet_manifest(request: Request):
     if not await authed(request):
         raise HTTPException(status_code=401, detail="Not authenticated. Please login first.")
     manifest = load_manifest()
-    return {"success": True, "sheetFiles": manifest.get("sheetFiles", {}), "total": len(manifest.get("sheetFiles", {}))}
+    rows = sum(m["total_rows"] for m in store.meta().values())
+    return {"success": True, "sheetFiles": manifest.get("sheetFiles", {}), "total": len(manifest.get("sheetFiles", {})), "rows": rows}
+
+# Site-wide name and logo, shown on the login page, the sidebar and the browser tab.
+BRAND = {"name": "Sather Gate", "icon": "https://cdn.discordapp.com/avatars/1494409864791720098/4c06fbb563faf222ac7f512bbbcc0e87.webp"}
+
+@app.get("/brand")
+async def get_brand():
+    return {**BRAND, **load_manifest().get("brand", {})}
+
+@app.post("/brand")
+async def set_brand(request: Request):
+    if not await authed(request):
+        raise HTTPException(status_code=401, detail="Not authenticated. Please login first.")
+    try:
+        data = await request.json()
+    except:
+        raise HTTPException(status_code=400, detail="Invalid request")
+    name, icon = data.get("name"), data.get("icon")
+    if not isinstance(name, str) or not isinstance(icon, str):
+        raise HTTPException(status_code=400, detail="Invalid request")
+    name, icon = name.strip(), icon.strip()
+    if not 1 <= len(name) <= 40:
+        raise HTTPException(status_code=400, detail="The name must be 1 to 40 characters")
+    if icon and (len(icon) > 500 or not re.fullmatch(r"https://[^\s\"'<>]+", icon)):
+        raise HTTPException(status_code=400, detail="The logo must be an https link")
+    manifest = load_manifest()
+    manifest["brand"] = {"name": name, "icon": icon}
+    save_manifest(manifest)
+    logger.info(f"Site name and logo updated by {sessions[request.cookies[SESSION_COOKIE]]['email']}")
+    return manifest["brand"]
+
+
+@app.get("/class-roles")
+async def get_class_roles(request: Request):
+    if not await authed(request):
+        raise HTTPException(status_code=401, detail="Not authenticated. Please login first.")
+    try:
+        discord_roles = await bot.list_guild_roles()
+    except Exception as e:
+        logger.error(f"Error listing Discord roles: {str(e)}")
+        discord_roles = []
+    return {"roles": bot.CLASS_ROLES, "discord_roles": discord_roles}
+
+@app.post("/class-roles")
+async def set_class_roles(request: Request):
+    if not await authed(request):
+        raise HTTPException(status_code=401, detail="Not authenticated. Please login first.")
+    try:
+        data = await request.json()
+    except:
+        raise HTTPException(status_code=400, detail="Invalid request")
+    roles = data.get("roles")
+    if not isinstance(roles, list) or not 1 <= len(roles) <= 50:
+        raise HTTPException(status_code=400, detail="Keep between 1 and 50 class roles")
+    clean = []
+    for r in roles:
+        name, role_id = (r.get("name"), r.get("role_id")) if isinstance(r, dict) else (None, None)
+        if not isinstance(name, str) or not isinstance(role_id, str):
+            raise HTTPException(status_code=400, detail="Invalid request")
+        name, role_id = name.strip(), role_id.strip()
+        if not 1 <= len(name) <= 60:
+            raise HTTPException(status_code=400, detail="Every class role needs a name of at most 60 characters")
+        if role_id and not re.fullmatch(r"\d{15,22}", role_id):
+            raise HTTPException(status_code=400, detail=f"The Discord role for {name} is not valid")
+        if any(c["name"].lower() == name.lower() for c in clean):
+            raise HTTPException(status_code=400, detail=f"{name} is listed twice")
+        clean.append({"name": name, "role_id": role_id})
+    manifest = load_manifest()
+    manifest["classRoles"] = clean
+    save_manifest(manifest)
+    bot.CLASS_ROLES = clean
+    await bot.cache_roles()
+    logger.info(f"Class roles updated by {sessions[request.cookies[SESSION_COOKIE]]['email']}")
+    return {"roles": clean}
+
+
+# The dashboard is a single page app: hashed files under /assets, every other path is the page itself.
+app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets", check_dir=False), name="assets")
+
+@app.get("/{path:path}")
+async def page(path: str):
+    file = (WEB_DIST / path).resolve()
+    if path and file.is_file() and file.parent == WEB_DIST.resolve():
+        return FileResponse(file, headers={"Cache-Control": "no-cache"})
+    return FileResponse(WEB_DIST / "index.html", headers={"Cache-Control": "no-cache"})
 
 uvicorn.run(app, host="0.0.0.0", port=4187)

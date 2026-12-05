@@ -34,23 +34,16 @@ bot_task = None
 TOKEN = os.getenv("BOT_TOKEN")
 GUILD = int(os.getenv("DISCORD_GUILD_ID", "0"))
 MAIN_ROLE = int(os.getenv("DISCORD_MAIN_ROLE_ID", "0"))
-ROLES = {
-    "Class of 2030": None,
-    "Class of 2029": None,
-    "Class of 2028": None,
-    "Class of 2027": None,
-    "Class of 2026": None,
-    "Class of 2025": None,
-    "Class of 2024": None,
-    "Class of 2023": None,
-    "Transfer Class of 2028": None,
-    "Transfer Class of 2027": None,
-    "Transfer Class of 2026": None,
-    "Transfer Class of 2025": None,
-    "Transfer Class of 2024": None,
-    "Grad & Professional Student": None,
-    "UCEAP": None
-}
+# Class roles a verifier can assign. The dashboard replaces this list (main.py); an empty role_id means
+# "the Discord role with this name".
+CLASS_ROLES: List[Dict[str, str]] = [{"name": name, "role_id": ""} for name in (
+    "Class of 2030", "Class of 2029", "Class of 2028", "Class of 2027",
+    "Class of 2026", "Class of 2025", "Class of 2024", "Class of 2023",
+    "Transfer Class of 2028", "Transfer Class of 2027", "Transfer Class of 2026",
+    "Transfer Class of 2025", "Transfer Class of 2024",
+    "Grad & Professional Student", "UCEAP",
+)]
+ROLES: Dict[str, Optional[discord.Role]] = {}
 
 VC_ID = int(os.getenv("DISCORD_VC_CHANNEL_ID", "0"))
 VC_DB = "vc_whitelist.db"
@@ -280,15 +273,22 @@ async def cache_roles():
         return
     try:
         role_list = await guild.fetch_roles()
-        role_map = {role.name: role for role in role_list}
-        for role_name in ROLES.keys():
-            role = role_map.get(role_name)
-            if role:
-                ROLES[role_name] = role
-            else:
-                logger.warning(f"Role not found in guild: {role_name}")
+        by_name = {role.name: role for role in role_list}
+        by_id = {str(role.id): role for role in role_list}
+        ROLES = {c["name"]: by_id.get(c["role_id"]) if c["role_id"] else by_name.get(c["name"]) for c in CLASS_ROLES}
+        for name, role in ROLES.items():
+            if not role:
+                logger.warning(f"Role not found in guild: {name}")
     except Exception as e:
         logger.error(f"Error caching roles: {str(e)}")
+
+
+async def list_guild_roles() -> List[Dict[str, str]]:
+    """Roles a person can be given, highest first, for the dashboard's role picker."""
+    if not guild or not client or not client.is_ready():
+        return []
+    roles = [r for r in await guild.fetch_roles() if not r.is_default() and not r.managed]
+    return [{"id": str(r.id), "name": r.name} for r in sorted(roles, key=lambda r: r.position, reverse=True)]
 
 
 async def send_raw_message(channel_id: int, payload: Dict[str, Any], files: Optional[List[discord.File]] = None, message_id: Optional[int] = None) -> Dict[str, Any]:
@@ -375,11 +375,8 @@ async def get_profile(user_id: int) -> Optional[Dict[str, Any]]:
         if hasattr(user, 'primary_guild') and user.primary_guild:
             primary = str(user.primary_guild)
         role_names = [r.name for r in member.roles if r.name != "@everyone"]
-        class_role = None
-        for r in member.roles:
-            if r.name in ROLES:
-                class_role = r.name
-                break
+        held = {r.id for r in member.roles}
+        class_role = next((name for name, role in ROLES.items() if role and role.id in held), None)
         status_text = str(member.status)
         profile = {
             "user_id": str(member.id),
@@ -720,9 +717,10 @@ async def assign_role(user_id: int, role_name: str, send_welcome_msg: bool = Tru
         if not role:
             logger.error(f"Role object not cached: {role_name}")
             return False
+        class_ids = {r.id for r in ROLES.values() if r}
         remove = []
         for existing in member.roles:
-            if existing.name in ROLES and existing.name != role_name:
+            if existing.id in class_ids and existing.id != role.id:
                 remove.append(existing)
         already_has_role = role in member.roles
         tasks = []
